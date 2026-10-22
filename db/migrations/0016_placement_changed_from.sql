@@ -1,0 +1,1 @@
+ALTER TABLE "placements" ADD COLUMN "changed_from_url" text;

@@ -1,0 +1,29 @@
+// Dev stand-in for Cloud Scheduler: `npm run dev` runs the cron routes itself, so nothing has to be curled by hand.
+// ponytail: fixed intervals, one job at a time; production keeps using Cloud Scheduler.
+const EVERY_MINUTE = ["sync-all", "discover", "drafts", "send-queue"];
+const EVERY_HOUR = ["reminders", "link-checks"];
+
+export function register() {
+  const secret = process.env.LOCAL_CRON_SECRET;
+  if (process.env.NEXT_RUNTIME !== "nodejs" || process.env.NODE_ENV !== "development" || !secret) return;
+
+  const base = `http://localhost:${process.env.PORT ?? 3000}/api/cron/`;
+  let busy = false;
+  const run = async (jobs: string[]) => {
+    if (busy) return;
+    busy = true;
+    for (const job of jobs) {
+      try {
+        const res = await fetch(base + job, { method: "POST", headers: { "x-local-cron": secret } });
+        console.log(`[dev cron] ${job} ${res.status} ${(await res.text()).slice(0, 200)}`);
+      } catch (err) {
+        console.error(`[dev cron] ${job} failed`, err);
+      }
+    }
+    busy = false;
+  };
+
+  setTimeout(() => run(EVERY_MINUTE), 10_000);
+  setInterval(() => run(EVERY_MINUTE), 60_000);
+  setInterval(() => run(EVERY_HOUR), 3_600_000);
+}

@@ -1,0 +1,15 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: tren_owner
+      POSTGRES_PASSWORD: tren_owner
+      POSTGRES_DB: tren
+    ports:
+      - "5433:5432"
+    volumes:
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "tren_owner", "-d", "tren"]
+      interval: 2s
+      retries: 15

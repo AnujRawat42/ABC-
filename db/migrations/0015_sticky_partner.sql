@@ -1,0 +1,1 @@
+ALTER TABLE "email_threads" ADD COLUMN "partner_confirmed_at" timestamp with time zone;
