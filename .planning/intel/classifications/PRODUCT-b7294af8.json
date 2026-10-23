@@ -1,0 +1,13 @@
+{
+  "source_path": "/Users/anujrawat/code/AnujWorkspace/ABC/PRODUCT.md",
+  "type": "PRD",
+  "confidence": "low",
+  "manifest_override": false,
+  "title": "Product",
+  "summary": "Product overview for Tren: users, purpose, positioning, operating context, capabilities and constraints, and product principles for a multi-tenant link-building agency tool.",
+  "scope": ["Tren", "Gmail inboxes", "partner threads", "Jev classification", "Claude Haiku drafts", "campaign pipeline", "favour ledger", "swaps", "margin per link", "credits billing UI", "multi-tenant Google Workspace sign-in"],
+  "cross_refs": [],
+  "locked": false,
+  "precedence": null,
+  "notes": "No user stories, acceptance criteria, endpoint tables, or decision/consequence sections. Dominant content is product purpose, users, positioning, principles, and capability constraints, which fits PRD-level product requirements more than DOC. DOC is the runner-up; the PRD tag follows the ambiguity rule. Filename is PRODUCT.md, so the slug is PRODUCT. The 8-char source_hash could not be computed because this agent has no shell tool for SHA-256. The file is written as PRODUCT-HASH_PENDING.json and must be renamed to PRODUCT-<first 8 hex of sha256('/Users/anujrawat/code/AnujWorkspace/ABC/PRODUCT.md')>.json."
+}

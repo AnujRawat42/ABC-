@@ -1,6 +1,6 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { withTenant, type TenantId, type TenantTx } from "@/db";
-import { campaigns, clients, placements, siteThreads } from "@/db/schema";
+import { campaigns, chainEvents, chainNodes, clients, favorEntries, linkChecks, placementOffers, placements, siteThreads, tasks } from "@/db/schema";
 import { addDomainsToInventory } from "@/inventory/import";
 import type { PlacementUpdate, Stage } from "./rules";
 
@@ -13,7 +13,7 @@ export type CampaignInput = {
 
 export async function createCampaign(tenantId: TenantId, input: CampaignInput): Promise<string> {
   const id = await withTenant(tenantId, async (tx) => {
-    const [existing] = await tx.select({ id: clients.id }).from(clients).where(eq(clients.website, input.clientWebsite));
+    const [existing] = await tx.select({ id: clients.id }).from(clients).where(sql`rtrim(${clients.website}, '/') = ${input.clientWebsite}`);
     const clientId = existing?.id ?? (await tx.insert(clients).values({ tenantId, name: input.clientName, website: input.clientWebsite }).returning())[0]!.id;
     const [campaign] = await tx
       .insert(campaigns)
@@ -23,6 +23,25 @@ export async function createCampaign(tenantId: TenantId, input: CampaignInput): 
   });
   await addPartners(tenantId, id, input.partners);
   return id;
+}
+
+// Removes the campaign and everything hanging off its placements. The favour ledger is append-only, so a link it points at blocks the delete.
+export async function deleteCampaign(tenantId: TenantId, campaignId: string): Promise<{ deleted: true } | { deleted: false; reason: string }> {
+  return withTenant(tenantId, async (tx) => {
+    const ids = (await tx.select({ id: placements.id }).from(placements).where(eq(placements.campaignId, campaignId))).map((p) => p.id);
+    if (ids.length) {
+      const [entry] = await tx.select({ id: favorEntries.id }).from(favorEntries).where(inArray(favorEntries.placementId, ids)).limit(1);
+      if (entry) return { deleted: false, reason: "A favour ledger entry points at one of its links, and the ledger can't be edited." };
+      await tx.delete(linkChecks).where(inArray(linkChecks.placementId, ids));
+      await tx.delete(tasks).where(inArray(tasks.placementId, ids));
+      await tx.delete(placementOffers).where(inArray(placementOffers.placementId, ids));
+      await tx.delete(chainEvents).where(inArray(chainEvents.placementId, ids));
+      await tx.delete(chainNodes).where(inArray(chainNodes.placementId, ids));
+      await tx.delete(placements).where(inArray(placements.id, ids));
+    }
+    await tx.delete(campaigns).where(eq(campaigns.id, campaignId));
+    return { deleted: true as const };
+  });
 }
 
 export type LinkDetails = { pricePerLink: number | null; anchorText: string; backlinkUrl: string; blogUrl: string | null };

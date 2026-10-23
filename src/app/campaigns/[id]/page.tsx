@@ -6,6 +6,7 @@ import { goalView } from "@/chains/chain";
 import { withTenant } from "@/db";
 import { campaigns, chainNodes, clients, inventorySites, placements } from "@/db/schema";
 import { Empty, Module, PageHead, StageTag } from "../../ui";
+import { DeleteCampaignButton } from "../DeleteCampaignButton";
 import { AddPartnersForm } from "./AddPartnersForm";
 
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -65,7 +66,9 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
             {client}
           </>
         }
-      />
+      >
+        <DeleteCampaignButton id={campaign.id} name={campaign.name} domains={data.placements.length} label="Delete" />
+      </PageHead>
       <div className="mosaic">
         <section className="module span-12" aria-label="Campaign figures">
           <dl className="figures">

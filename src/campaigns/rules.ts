@@ -21,6 +21,16 @@ export type PlacementUpdate = {
   liveUrl?: string;
 };
 
+export const SINGLE_ABC = "Single ABC";
+
+// "xyz.com" and "https://xyz.com/" are the same client site; keep the scheme + host only.
+export function normalizeWebsite(raw: string): string | null {
+  const text = raw.trim();
+  if (!text) return null;
+  const url = URL.canParse(text) && /^https?:\/\//i.test(text) ? new URL(text) : URL.canParse(`https://${text}`) ? new URL(`https://${text}`) : null;
+  return url?.hostname.includes(".") ? url.origin : null;
+}
+
 export const placementProfit = (p: { pricePerLink: number | null; partnerCost: number; swapCost: number }) => (p.pricePerLink ?? 0) - p.partnerCost - p.swapCost;
 
 // The campaign form's B rows: one domain each. Price and link are set later on each canvas.

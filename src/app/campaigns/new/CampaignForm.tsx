@@ -19,7 +19,7 @@ export function CampaignForm({ domains }: { domains: string[] }) {
       <Module title="Client" span={5}>
         <div style={{ display: "grid", gap: 12 }}>
           {field("clientName", "Name")}
-          {field("clientWebsite", "Website", { type: "url", placeholder: "https://client.com" })}
+          {field("clientWebsite", "Website", { inputMode: "url", placeholder: "client.com" })}
           {field("name", "Campaign name", { placeholder: "e.g. Pollo AI — October" })}
         </div>
       </Module>

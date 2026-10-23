@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { placementProfit, readPartners } from "./rules";
+import { normalizeWebsite, placementProfit, readPartners } from "./rules";
 
 describe("placementProfit", () => {
   test("this B's price minus what we paid B or the seller", () => {
@@ -17,5 +17,19 @@ describe("readPartners", () => {
       partners: ["alpha.com", "beta.io"],
       errors: ['"not a domain" is not a domain', "alpha.com is listed twice"],
     });
+  });
+});
+
+describe("normalizeWebsite", () => {
+  test("adds https, drops the trailing slash and path, rejects non-sites", () => {
+    expect(["xyz.com", "https://xyz.com/", "  HTTP://Xyz.com/blog/ ", "www.xyz.com", "not a site", "localhost", ""].map(normalizeWebsite)).toEqual([
+      "https://xyz.com",
+      "https://xyz.com",
+      "http://xyz.com",
+      "https://www.xyz.com",
+      null,
+      null,
+      null,
+    ]);
   });
 });

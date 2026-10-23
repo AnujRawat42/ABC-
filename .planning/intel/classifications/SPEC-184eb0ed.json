@@ -1,0 +1,13 @@
+{
+  "source_path": "/Users/anujrawat/code/AnujWorkspace/ABC/SPEC.md",
+  "type": "SPEC",
+  "confidence": "medium",
+  "manifest_override": false,
+  "title": "Tren — Product & Technical Spec (v3)",
+  "summary": "Product and technical spec for Tren, a multi-tenant SaaS organizing Gmail inboxes for link-building agencies, with build status and next steps.",
+  "scope": ["Tren", "Gmail inboxes", "Jev", "Claude Haiku", "inventory", "campaigns", "placements", "tasks", "favor ledger", "credit ledger", "link monitoring", "inbox triage", "thread discovery", "Google Workspace sign-in", "Pub/Sub push", "cron routes", "Postgres RLS tenant isolation", "Playwright link checks", "Cloud Run", "Cloud Scheduler"],
+  "cross_refs": ["ABC_Link_Exchange_SaaS_Architecture.docx", "Updated_SaaS_Architecture_and_PRD.docx", "PRODUCT.md", "db/fix-teammates-bounces.sql", "test/fake-gmail.ts", "test/fake-jev.ts", "test/seed.ts"],
+  "locked": false,
+  "precedence": null,
+  "notes": "Filename SPEC.md and title 'Technical Spec' give the SPEC signal, and the body is heavy on schemas, cron routes, RLS and env setup. It also contains product requirements (onboarding, inbox workspace) and a living status log, so it is not a pure SPEC. No frontmatter or status field. Reported as SPEC at medium confidence. source_hash could not be computed (no shell available to this classifier), so this file is named SPEC-hash-unavailable.json instead of SPEC-{8 hex}.json; rename once the hash is known."
+}
