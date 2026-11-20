@@ -1,6 +1,7 @@
 // Dev stand-in for Cloud Scheduler: `npm run dev` runs the cron routes itself, so nothing has to be curled by hand.
 // ponytail: fixed intervals, one job at a time; production keeps using Cloud Scheduler.
-const EVERY_MINUTE = ["sync-all", "discover", "drafts", "send-queue"];
+const EVERY_MINUTE = ["discover", "drafts", "send-queue"];
+const EVERY_TEN_MINUTES = ["sync-all"];
 const EVERY_HOUR = ["reminders", "link-checks"];
 
 export function register() {
@@ -23,7 +24,13 @@ export function register() {
     busy = false;
   };
 
-  setTimeout(() => run(EVERY_MINUTE), 10_000);
-  setInterval(() => run(EVERY_MINUTE), 60_000);
-  setInterval(() => run(EVERY_HOUR), 3_600_000);
+  // One timer, so slower jobs never fire at the same moment as the minute jobs, lose the `busy` check and get skipped.
+  // ponytail: a tick that lands while a run is still busy is skipped whole; its slower jobs wait for their next turn.
+  let tick = 0;
+  const runTick = () => {
+    const n = tick++;
+    run([...(n % 60 === 0 ? EVERY_HOUR : []), ...(n % 10 === 0 ? EVERY_TEN_MINUTES : []), ...EVERY_MINUTE]);
+  };
+  setTimeout(runTick, 10_000);
+  setInterval(runTick, 60_000);
 }

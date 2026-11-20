@@ -39,7 +39,7 @@ export function fakeGmail() {
     historyId: "100",
     historyExpired: false,
     revoked: false,
-    // Thread calls (list/get) Gmail will still answer before returning its per-minute quota error.
+    // Thread and message calls Gmail will still answer before returning its per-minute quota error.
     quotaLeft: Infinity,
     threadCalls: 0,
     messages: [] as Msg[],
@@ -113,7 +113,7 @@ export function fakeGmail() {
         },
       },
       messages: {
-        get: async ({ id }: { id: string }) => (guard(), { data: mailbox.messages.find((m) => m.id === id)! }),
+        get: async ({ id }: { id: string }) => (quota(), { data: mailbox.messages.find((m) => m.id === id)! }),
         // Records the raw MIME so tests can inspect exactly what was sent.
         send: async ({ requestBody }: { requestBody: { raw: string; threadId: string } }) => {
           guard();

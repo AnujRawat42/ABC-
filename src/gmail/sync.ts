@@ -12,6 +12,12 @@ type InboxRef = { id: string; tenantId: string };
 
 export const GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.modify";
 
+// Subjects the inbox scan looks for (SCAN_QUERY in scan.ts); sync applies the same test to brand-new threads.
+// ponytail: prefix match, so "backlinks" counts here though Gmail's whole-word search skips it in the scan.
+export const SCAN_WORDS = ["potential", "opportunity", "link exchange", "collaboration", "backlink", "placement"];
+const SCAN_SUBJECT = new RegExp(`\\b(${SCAN_WORDS.join("|")})`, "i");
+const isScanSubject = (subject: string) => SCAN_SUBJECT.test(subject) && !/warmup/i.test(subject);
+
 export function googleOAuthClient(): OAuth2Client {
   return new OAuth2Client({
     clientId: process.env.AUTH_GOOGLE_ID,
@@ -102,56 +108,58 @@ export async function importThread(tx: TenantTx, client: gmail_v1.Gmail, inbox: 
   return thread!.id;
 }
 
+// Works through history record by record and returns the last one finished. On a Gmail quota error it stops there,
+// so the caller saves that point and the next run resumes instead of refetching the whole backlog.
 async function applyHistory(tx: TenantTx, client: gmail_v1.Gmail, inbox: InboxRef, startHistoryId: string) {
-  const added = new Map<string, string[]>(); // gmailThreadId -> gmailMessageIds
-  let latest = startHistoryId;
+  let done = startHistoryId;
+  const handled = new Set<string>(); // new threads imported or ruled out this run
   let pageToken: string | undefined;
-  do {
-    const { data } = await client.users.history.list({
-      userId: "me",
-      startHistoryId,
-      historyTypes: ["messageAdded"],
-      pageToken,
-    });
-    for (const { message } of (data.history ?? []).flatMap((h) => h.messagesAdded ?? [])) {
-      if (message?.id && message.threadId) added.set(message.threadId, [...(added.get(message.threadId) ?? []), message.id]);
-    }
-    latest = data.historyId ?? latest;
-    pageToken = data.nextPageToken ?? undefined;
-  } while (pageToken);
+  try {
+    do {
+      const { data } = await client.users.history.list({
+        userId: "me",
+        startHistoryId,
+        historyTypes: ["messageAdded"],
+        pageToken,
+      });
+      for (const record of data.history ?? []) {
+        for (const { message } of record.messagesAdded ?? []) {
+          if (!message?.id || !message.threadId || handled.has(message.threadId)) continue;
+          const [known] = await tx
+            .select({ id: emailThreads.id, tracked: emailThreads.tracked })
+            .from(emailThreads)
+            .where(and(eq(emailThreads.inboxId, inbox.id), eq(emailThreads.gmailThreadId, message.threadId)));
+          if (known) {
+            if (!known.tracked) continue;
+            const parsed = await getMessage(client, message.id, "full");
+            if (parsed) await storeMessages(tx, inbox.tenantId, known.id, [parsed]);
+            continue;
+          }
 
-  if (added.size === 0) return latest;
-  const known = await tx
-    .select({ id: emailThreads.id, gmailThreadId: emailThreads.gmailThreadId, tracked: emailThreads.tracked })
-    .from(emailThreads)
-    .where(and(eq(emailThreads.inboxId, inbox.id), inArray(emailThreads.gmailThreadId, [...added.keys()])));
-
-  for (const thread of known.filter((t) => t.tracked)) {
-    const messages: ParsedMessage[] = [];
-    for (const id of added.get(thread.gmailThreadId)!) {
-      const message = await getMessage(client, id, "full");
-      if (message) messages.push(message);
-    }
-    await storeMessages(tx, inbox.tenantId, thread.id, messages);
+          // A brand-new thread involving a known partner contact gets imported and attached to that partner's site;
+          // one whose subject the inbox scan would have picked is imported for triage.
+          const first = await getMessage(client, message.id, "metadata");
+          const participants = first ? [first.fromEmail, ...first.toEmails].filter(Boolean) : [];
+          const [contact] = participants.length
+            ? await tx.select({ siteId: siteContacts.siteId }).from(siteContacts).where(inArray(siteContacts.email, participants)).limit(1)
+            : [];
+          if (contact) {
+            const threadId = await importThread(tx, client, inbox, message.threadId);
+            await tx.insert(siteThreads).values({ tenantId: inbox.tenantId, siteId: contact.siteId, threadId }).onConflictDoNothing();
+          } else if (first && isScanSubject(first.subject)) {
+            await importThread(tx, client, inbox, message.threadId);
+          }
+          handled.add(message.threadId);
+        }
+        done = record.id ?? done;
+      }
+      if (!data.nextPageToken) done = data.historyId ?? done;
+      pageToken = data.nextPageToken ?? undefined;
+    } while (pageToken);
+  } catch (err) {
+    if (!isGmailQuotaError(err)) throw err;
   }
-
-  // A brand-new thread involving a known partner contact gets imported and attached to that partner's site.
-  const knownIds = new Set(known.map((t) => t.gmailThreadId));
-  for (const [gmailThreadId, ids] of added) {
-    if (knownIds.has(gmailThreadId)) continue;
-    const first = await getMessage(client, ids[0]!, "metadata");
-    const participants = first ? [first.fromEmail, ...first.toEmails].filter(Boolean) : [];
-    if (participants.length === 0) continue;
-    const [contact] = await tx
-      .select({ siteId: siteContacts.siteId })
-      .from(siteContacts)
-      .where(inArray(siteContacts.email, participants))
-      .limit(1);
-    if (!contact) continue;
-    const threadId = await importThread(tx, client, inbox, gmailThreadId);
-    await tx.insert(siteThreads).values({ tenantId: inbox.tenantId, siteId: contact.siteId, threadId }).onConflictDoNothing();
-  }
-  return latest;
+  return done;
 }
 
 async function getMessage(client: gmail_v1.Gmail, id: string, format: "full" | "metadata") {
@@ -160,7 +168,7 @@ async function getMessage(client: gmail_v1.Gmail, id: string, format: "full" | "
       userId: "me",
       id,
       format,
-      metadataHeaders: format === "metadata" ? ["From", "To", "Cc"] : undefined,
+      metadataHeaders: format === "metadata" ? ["From", "To", "Cc", "Subject"] : undefined,
     });
     return parseGmailMessage(data);
   } catch (err) {

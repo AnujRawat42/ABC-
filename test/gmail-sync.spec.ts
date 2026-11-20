@@ -63,6 +63,27 @@ describe("syncInbox", () => {
     });
   });
 
+  test("a Gmail quota error keeps what was stored and resumes after the last finished history record", async () => {
+    const { tenant, fake } = await setup();
+    fake.mailbox.deliver(msg("m2", "tracked", 2_000));
+    const afterM2 = fake.mailbox.historyId;
+    fake.mailbox.deliver(msg("m3", "tracked", 3_000));
+    fake.mailbox.quotaLeft = 1;
+
+    await syncInbox(tenant.inboxEmail, fake.factory);
+    const paused = { messages: await storedMessageIds(tenant), inbox: await inboxState(tenant.inboxId) };
+    fake.mailbox.quotaLeft = Infinity;
+    fake.mailbox.threadCalls = 0;
+    await syncInbox(tenant.inboxEmail, fake.factory);
+
+    expect({ paused, resumed: await storedMessageIds(tenant), calls: fake.mailbox.threadCalls, inbox: await inboxState(tenant.inboxId) }).toEqual({
+      paused: { messages: ["m1", "m2"], inbox: { historyId: afterM2, syncState: "ACTIVE" } },
+      resumed: ["m1", "m2", "m3"],
+      calls: 1,
+      inbox: { historyId: fake.mailbox.historyId, syncState: "ACTIVE" },
+    });
+  });
+
   test("a new thread from a known partner contact is imported and attached to that site", async () => {
     const { tenant, fake } = await setup();
     const siteId = await withTenant(tenant.tenantId, async (tx) => {
@@ -88,6 +109,20 @@ describe("syncInbox", () => {
       messages: ["m1", "n1"],
       linked: [{ gmailThreadId: "fresh", isPrimary: false }],
     });
+  });
+
+  test("a new thread whose subject matches the inbox scan is imported and queued for triage; others and warmup mail are not", async () => {
+    const { tenant, fake } = await setup();
+    fake.mailbox.deliver(msg("k1", "keyword", 2_000, { from: "ed@newsite.com", subject: "Guest post Opportunity" }));
+    fake.mailbox.deliver(msg("w1", "warmup", 3_000, { from: "bot@warm.com", subject: "warmup: link exchange" }));
+    fake.mailbox.deliver(msg("o1", "other", 4_000, { from: "news@letter.com", subject: "Weekly digest" }));
+
+    await syncInbox(tenant.inboxEmail, fake.factory);
+
+    const queued = await withTenant(tenant.tenantId, (tx) =>
+      tx.select({ triagePending: emailThreads.triagePending }).from(emailThreads).where(eq(emailThreads.gmailThreadId, "keyword")),
+    );
+    expect({ messages: await storedMessageIds(tenant), queued }).toEqual({ messages: ["m1", "k1"], queued: [{ triagePending: true }] });
   });
 
   test("threads marked not in use stop syncing", async () => {

@@ -1,11 +1,11 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { withTenant, type TenantId } from "@/db";
 import { emailThreads, inboxes } from "@/db/schema";
-import { gmailForInbox, importThread, spendGmail, type GmailBudget, type GmailFactory } from "./sync";
+import { gmailForInbox, importThread, SCAN_WORDS, spendGmail, type GmailBudget, type GmailFactory } from "./sync";
 
 // Only these subjects are worth Jev's time when analysing a whole inbox. Warmup mail (deliverability tools) is noise everywhere.
 export const NO_WARMUP = " -subject:warmup";
-export const SCAN_QUERY = `subject:(potential OR opportunity OR "link exchange" OR collaboration OR backlink OR placement)${NO_WARMUP}`;
+export const SCAN_QUERY = `subject:(${SCAN_WORDS.map((w) => (w.includes(" ") ? `"${w}"` : w)).join(" OR ")})${NO_WARMUP}`;
 
 // One Gmail page per call (returns true when the scan is finished); the page token lets the next run resume. Each thread commits on its own,
 // so a quota error halfway keeps what was fetched, and a rerun of the page skips those threads.
