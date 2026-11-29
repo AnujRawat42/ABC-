@@ -14,7 +14,7 @@
 
 <img src="docs/screenshots/desk.jpg" alt="The Tren Desk" width="900">
 
-<sub>Screenshots are from a real account. Names, emails and websites are blurred on purpose.</sub>
+<sub>Real screenshots from a live Tren account. Emails, websites and message text are blurred for privacy.</sub>
 
 </div>
 
@@ -109,7 +109,7 @@ The **Desk** is your home screen. One look tells you:
 
 ```mermaid
 flowchart LR
-    D["🖥️ Desk"] --> N["🔴 98 people<br/>are waiting for a reply"]
+    D["🖥️ Desk"] --> N["🔴 101 people<br/>are waiting for a reply"]
     D --> T["📋 23 tasks<br/>need a person"]
     D --> L["🔗 103 links live<br/>12 have gone down"]
     D --> B["📦 Every conversation<br/>in a labelled box"]
@@ -117,7 +117,7 @@ flowchart LR
 
 <img src="docs/screenshots/desk.jpg" alt="The Desk" width="850">
 
-> 👆 Every number is clickable. Click **"Confirmed partner 385"** and you see those 385 conversations.
+> 👆 Every number is clickable. Click **"Confirmed partner 386"** and you see those 386 conversations.
 
 ---
 
